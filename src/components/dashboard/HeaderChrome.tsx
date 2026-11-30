@@ -32,7 +32,7 @@ export function HeaderChrome({
   const header = (
     <header
       data-app-header
-      className="fixed top-0 left-0 right-0 z-[130] min-h-16 bg-midnight-violet px-4 sm:px-5 py-2 flex items-center gap-3 pointer-events-auto"
+      className="fixed top-0 left-0 right-0 z-[130] min-h-16 bg-midnight-violet px-4 sm:px-5 py-2 hidden lg:flex items-center gap-3 pointer-events-auto"
       style={{
         minHeight: 'calc(var(--header-height) + env(safe-area-inset-top, 0px))',
         paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))',
@@ -72,7 +72,7 @@ export function HeaderChrome({
 export function HeaderChromeSpacer() {
   return (
     <div
-      className="w-full shrink-0 pointer-events-none"
+      className="hidden lg:block w-full shrink-0 pointer-events-none"
       style={{ height: 'calc(var(--header-height) + env(safe-area-inset-top, 0px))' }}
       aria-hidden
     />

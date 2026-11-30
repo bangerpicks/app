@@ -16,6 +16,8 @@
   /* Header height for sticky table positioning */
   --header-height: 64px;
   --bottom-nav-height: 84px;
+  /* Picks page: fixed HOME / DRAW / AWAY dock above bottom nav. */
+  --picks-dock-height: 6.5rem;
   /* Mobile rankings: reserve space above the fixed horizontal scrubber (above bottom nav). */
   --rankings-h-scroll-track-inset: 2.875rem;
 }
@@ -44,6 +46,19 @@
   @media (min-width: 1024px) {
     .pb-bottom-nav {
       padding-bottom: 2rem;
+    }
+  }
+
+  .pb-picks-dock {
+    padding-bottom: calc(
+      var(--bottom-nav-height) + var(--safe-area-inset-bottom) + var(--picks-dock-height) +
+        1.25rem
+    );
+  }
+
+  @media (min-width: 1024px) {
+    .pb-picks-dock {
+      padding-bottom: calc(var(--picks-dock-height) + 2rem);
     }
   }
 }

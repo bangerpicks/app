@@ -110,12 +110,9 @@ export function ReferralPopup({ className, variant = 'banner' }: ReferralPopupPr
 
   return (
     <div
-      className={`sticky z-50 transition-all duration-300 ${
+      className={`sticky z-50 transition-all duration-300 top-[env(safe-area-inset-top,0px)] lg:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] ${
         isMinimized ? 'h-12 overflow-hidden' : ''
       } ${className || ''}`}
-      style={{
-        top: 'calc(var(--header-height) + env(safe-area-inset-top, 0px))',
-      }}
     >
       <div className="bg-lime-yellow border-b-2 border-midnight-violet shadow-lg">
         {isMinimized ? (

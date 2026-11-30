@@ -1,10 +1,5 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import {
-  readGafferDisplayPrefsFromStorage,
-  useGafferDisplayPrefs,
-} from '@/lib/gaffer-display-prefs'
 import { useTranslations } from 'next-intl'
 import type { GafferWinProbabilities } from '@/lib/match-card-display'
 import {
@@ -13,7 +8,6 @@ import {
 } from '@/lib/market-odds'
 import { crowdStatsToPercents, type CrowdPickStats } from '@/lib/crowd-picks'
 import type { MarketOddsSnapshot } from '@/types/dashboard'
-import { FlatCapIcon } from '@/components/icons/FlatCapIcon'
 
 interface GafferKnowledgeProps {
   whyText?: string
@@ -60,14 +54,14 @@ function PickDistributionSection({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-col items-center gap-0.5 text-center">
         <p
-          className={`text-[8px] sm:text-[9px] font-semibold uppercase tracking-wide shrink-0 ${titleClassName}`}
+          className={`text-[8px] sm:text-[9px] font-semibold uppercase tracking-wide ${titleClassName}`}
         >
           {title}
         </p>
         {subtitle ? (
-          <p className="text-[8px] text-ivory/45 text-right min-w-0 truncate">
+          <p className="text-[8px] text-ivory/45 min-w-0 truncate">
             {subtitle}
           </p>
         ) : null}
@@ -88,23 +82,6 @@ function PickDistributionSection({
   )
 }
 
-const hideBtnClass =
-  'text-[9px] font-semibold uppercase tracking-wide text-ivory/55 hover:text-ivory transition-colors shrink-0'
-
-const showBtnClass =
-  'text-[9px] font-semibold uppercase tracking-wide text-lime-yellow/80 hover:text-lime-yellow transition-colors shrink-0'
-
-function shouldShowMatchContentOnLoad(
-  hasContext: boolean,
-  showOddsDisclosure: boolean,
-  knowledgeOpenOnLoad: boolean,
-  pickOpenOnLoad: boolean
-): boolean {
-  if (hasContext && knowledgeOpenOnLoad) return true
-  if (showOddsDisclosure && pickOpenOnLoad) return true
-  return false
-}
-
 export function GafferKnowledge({
   whyText,
   marketOdds,
@@ -120,132 +97,45 @@ export function GafferKnowledge({
   const marketPercents = marketSnapshot?.impliedPercents
   const showMarketBar = Boolean(marketPercents)
   const showCrowd = Boolean(crowdPickStats && crowdPickCount > 0)
-  const showOddsDisclosure = showMarketBar || showCrowd
 
-  const hasContext = Boolean(whyText)
-
-  const { prefs, ready } = useGafferDisplayPrefs()
-  const [contentHidden, setContentHidden] = useState(() => {
-    const stored = readGafferDisplayPrefsFromStorage()
-    return !shouldShowMatchContentOnLoad(
-      Boolean(whyText),
-      showOddsDisclosure,
-      stored.knowledgeOpenOnLoad,
-      stored.pickOpenOnLoad
-    )
-  })
-  const [defaultsApplied, setDefaultsApplied] = useState(false)
-
-  useEffect(() => {
-    if (!ready || defaultsApplied) return
-    setContentHidden(
-      !shouldShowMatchContentOnLoad(
-        hasContext,
-        showOddsDisclosure,
-        prefs.knowledgeOpenOnLoad,
-        prefs.pickOpenOnLoad
-      )
-    )
-    setDefaultsApplied(true)
-  }, [ready, prefs, defaultsApplied, hasContext, showOddsDisclosure])
-
-  const contentOpen = !contentHidden
-
-  if (!hasContext && !showOddsDisclosure) {
+  if (!whyText && !showMarketBar && !showCrowd) {
     return null
   }
 
-  const ariaLabel =
-    hasContext && showOddsDisclosure
-      ? t('matchContentAria')
-      : hasContext
-        ? t('matchContextAria')
-        : showOddsDisclosure
-          ? t('oddsAndCrowdPicksAria')
-          : undefined
-
   return (
-    <div
-      className="rounded-lg border border-ivory/20 bg-[#321045] px-2.5 py-2"
-      aria-label={ariaLabel}
-    >
-      <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[14px]">
-        <div className="flex items-center gap-1.5 shrink-0 text-ivory/80">
-          <FlatCapIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide">
-            {t('gafferLabel')}
-          </p>
-        </div>
-        {contentOpen ? (
-          <button
-            type="button"
-            className={hideBtnClass}
-            onClick={() => setContentHidden(true)}
-          >
-            {t('matchContentHide')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={showBtnClass}
-            onClick={() => setContentHidden(false)}
-          >
-            {t('matchContentShow')}
-          </button>
-        )}
-      </div>
+    <div className="flex flex-col gap-2.5">
+      {showMarketBar && marketSnapshot && marketPercents ? (
+        <PickDistributionSection
+          title={t('marketOddsTitle')}
+          titleClassName="text-ivory/80"
+          probs={marketPercents}
+          subtitle={t('marketOddsBookmaker', {
+            bookmaker: marketSnapshot.bookmakerName,
+          })}
+          decimalOdds={marketSnapshot.decimalOdds}
+        />
+      ) : null}
 
-      {contentOpen ? (
-        <>
-          {hasContext ? (
-            <p className="text-xs text-ivory/85 leading-snug line-clamp-4 mb-2">
-              {whyText}
-            </p>
-          ) : null}
+      {showCrowd && crowdPickStats ? (
+        <CrowdPickSection
+          crowdPickStats={crowdPickStats}
+          crowdPickPercents={crowdPickPercents}
+          crowdPickCount={crowdPickCount}
+        />
+      ) : null}
 
-          {showOddsDisclosure ? (
-            <div
-              className={
-                hasContext ? 'mt-2 pt-2 border-t border-ivory/10' : ''
-              }
-            >
-              <div className="flex flex-col gap-2.5">
-                {showMarketBar && marketSnapshot && marketPercents ? (
-                  <PickDistributionSection
-                    title={t('marketOddsTitle')}
-                    titleClassName="text-ivory/80"
-                    probs={marketPercents}
-                    subtitle={t('marketOddsBookmaker', {
-                      bookmaker: marketSnapshot.bookmakerName,
-                    })}
-                    decimalOdds={marketSnapshot.decimalOdds}
-                  />
-                ) : null}
-
-                {showCrowd && crowdPickStats ? (
-                  <CrowdPickSection
-                    showMarketBar={showMarketBar}
-                    crowdPickStats={crowdPickStats}
-                    crowdPickPercents={crowdPickPercents}
-                    crowdPickCount={crowdPickCount}
-                  />
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </>
+      {whyText ? (
+        <p className="text-xs text-ivory/75 leading-snug">{whyText}</p>
       ) : null}
     </div>
   )
 }
 
 function CrowdPickSection({
-  showMarketBar,
   crowdPickStats,
   crowdPickPercents,
   crowdPickCount,
 }: {
-  showMarketBar: boolean
   crowdPickStats: CrowdPickStats
   crowdPickPercents?: GafferWinProbabilities
   crowdPickCount: number
@@ -259,13 +149,13 @@ function CrowdPickSection({
     }
 
   return (
-    <div className={showMarketBar ? 'pt-2.5 border-t border-ivory/10' : ''}>
+    <div>
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-[8px] sm:text-[9px] font-semibold uppercase tracking-wide shrink-0 text-ivory/70">
+        <div className="flex flex-col items-center gap-0.5 text-center">
+          <p className="text-[8px] sm:text-[9px] font-semibold uppercase tracking-wide text-ivory/70">
             {t('crowdPicksTitle')}
           </p>
-          <p className="text-[8px] text-ivory/45 text-right min-w-0 truncate">
+          <p className="text-[8px] text-ivory/45 min-w-0 truncate">
             {t('crowdPicksSubtitle', { count: crowdPickCount })}
           </p>
         </div>

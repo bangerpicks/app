@@ -13,6 +13,8 @@ interface MatchStatsProps {
   homePosition?: number
   awayPosition?: number
   isLive?: boolean
+  halftimeText?: string | null
+  goalTicker?: string | null
 }
 
 export function MatchStats({
@@ -20,6 +22,8 @@ export function MatchStats({
   homePosition,
   awayPosition,
   isLive = false,
+  halftimeText,
+  goalTicker,
 }: MatchStatsProps) {
   const t = useTranslations('dashboard')
   const { locale } = useLanguage()
@@ -30,6 +34,7 @@ export function MatchStats({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 flex-1">
+      <div className="flex flex-col items-center gap-1">
       <div className="flex items-center gap-3">
         {score ? (
           <>
@@ -56,6 +61,14 @@ export function MatchStats({
             <span className="text-3xl sm:text-4xl font-bold tracking-[0.24px] text-white">-</span>
           </>
         )}
+      </div>
+
+      {halftimeText ? (
+        <span className="text-[10px] font-semibold text-white/60 tabular-nums">{halftimeText}</span>
+      ) : null}
+      {goalTicker ? (
+        <span className="text-[11px] font-semibold text-lime-yellow text-center leading-tight">{goalTicker}</span>
+      ) : null}
       </div>
 
       {showLeagueRow ? (

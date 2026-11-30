@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import { useAuth } from '@/lib/AuthProvider'
 import { useLanguage } from '@/lib/LanguageProvider'
 import { GameweekData, MatchCardData } from '@/types/dashboard'
 import { useCountdown, type CountdownTime } from '@/hooks/useCountdown'
@@ -25,6 +26,7 @@ import { GameweekCardMetaRow } from './GameweekCardMetaRow'
 import { isGameweekPicksWindowOpen } from '@/lib/gameweek-selection'
 import type { CompetitionDocument } from '@/types/competition'
 import { resolveCompetitionHeaderLeagueBrand } from '@/lib/competition-league-brand'
+import { hostManageHref } from '@/lib/host-routes'
 import { resolveGameweekCardPhaseChrome } from '@/lib/gameweek-card-phase-chrome'
 import {
   shouldShowGameweekTableCta,
@@ -333,8 +335,12 @@ export function GameweekCard({
   onLeagueMembershipChange,
 }: GameweekCardProps) {
   const { locale } = useLanguage()
+  const { user } = useAuth()
   const t = useTranslations('dashboard')
+  const tHost = useTranslations('host')
   const [leagueSheetOpen, setLeagueSheetOpen] = useState(false)
+  const isCompetitionHost =
+    Boolean(competition?.createdByHost) && competition?.ownerUid === user?.uid
   const picksWindowOpen = isGameweekPicksWindowOpen(gameweek)
 
   const loadFixturesFromHook = showMatchPreviews && fixtureMatches === undefined
@@ -417,6 +423,17 @@ export function GameweekCard({
 
   const targetHref = href ?? `/picks/?id=${gameweek.gameweekId}`
 
+  const shareJoinLink =
+    competition &&
+    (competition.visibility === 'private' || competition.visibility === 'unlisted') &&
+    competition.joinCodeEnabled &&
+    competition.joinCode
+      ? {
+          joinCode: competition.joinCode,
+          useJoinLink: true as const,
+        }
+      : { joinCode: undefined as string | undefined, useJoinLink: false as const }
+
   return (
     <div className="w-full gameweek-card-slot">
       <GameweekCardHeader
@@ -430,6 +447,7 @@ export function GameweekCard({
             ? () => setLeagueSheetOpen(true)
             : undefined
         }
+        leagueActionsAriaLabel={t('leagueActionsMenuAria')}
       />
 
       <div
@@ -475,6 +493,15 @@ export function GameweekCard({
         ) : null}
 
         <p className="text-center text-xs text-ivory/60 italic">{noteMessage}</p>
+
+        {isCompetitionHost && competition ? (
+          <Link
+            href={hostManageHref(competition.competitionId)}
+            className="text-center text-xs font-semibold text-lime-yellow hover:underline"
+          >
+            {tHost('manageCompetition')}
+          </Link>
+        ) : null}
       </div>
 
       {competition && showLeagueActions ? (
@@ -486,6 +513,13 @@ export function GameweekCard({
           gameweekId={gameweek.gameweekId}
           picksHref={targetHref}
           onLeaveComplete={() => onLeagueMembershipChange?.()}
+          fixtures={matches}
+          phase={phase}
+          hasAnyPicks={picksKnown ? hasAnyPicks : false}
+          lockAt={gameweek.deadline}
+          weekName={presentGameweek.name}
+          joinCode={shareJoinLink.joinCode}
+          useJoinLink={shareJoinLink.useJoinLink}
         />
       ) : null}
     </div>

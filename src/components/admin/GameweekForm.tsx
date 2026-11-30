@@ -425,7 +425,9 @@ export function GameweekForm({
                   <label className="block text-sm text-ivory mb-2">
                     Pick lock (deadline){' '}
                     <span className="text-ivory/60 text-xs">
-                      default {minutesBeforeKickoff} min before first kickoff
+                      {minutesBeforeKickoff === 0
+                        ? 'default at first kickoff'
+                        : `default ${minutesBeforeKickoff} min before first kickoff`}
                     </span>
                   </label>
                   <input

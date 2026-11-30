@@ -28,7 +28,6 @@ import {
 import { useLocale, useTranslations } from 'next-intl'
 import { mergeWeeklyRankingsForTable } from '@/lib/rankings'
 import { LoadBudget } from '@/lib/gameweek-selection'
-import type { CompetitionTrackId } from '@/lib/competition-tracks'
 import { PAST_GAMEWEEKS_LIMIT, parseTrackParam } from './rankings-url'
 import {
   DEFAULT_FLAGSHIP_ID,
@@ -96,10 +95,10 @@ function RankingsPageContent() {
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(
     () => searchParams.get('competition')
   )
-  const [selectedTrackId, setSelectedTrackId] = useState<CompetitionTrackId | null>(
-    () => parseTrackParam(searchParams.get('track'))
-  )
   const lastLoadMetaRef = useRef({ at: 0, failed: false, servedFromCache: false })
+  const loadEpochRef = useRef(0)
+  const selectedCompetitionIdRef = useRef(selectedCompetitionId)
+  selectedCompetitionIdRef.current = selectedCompetitionId
 
   const cacheUid = user?.uid ?? null
 
@@ -131,6 +130,8 @@ function RankingsPageContent() {
 
   useEffect(() => {
     const abortController = new AbortController()
+    const epoch = ++loadEpochRef.current
+    const isActive = () => loadEpochRef.current === epoch && !abortController.signal.aborted
     const sessionCache = readRankingsSessionCache(cacheUid, locale)
     const urlTrack = parseTrackParam(searchParams.get('track'))
     const urlCompetition = searchParams.get('competition')
@@ -145,9 +146,6 @@ function RankingsPageContent() {
     if (hadCache && sessionCache) {
       if (sessionCache.competitionId && !urlCompetition) {
         setSelectedCompetitionId(sessionCache.competitionId)
-      }
-      if (sessionCache.trackId && !urlTrack) {
-        setSelectedTrackId(sessionCache.trackId)
       }
       const cachedGw = deserializeRankingsSessionGameweek(sessionCache.gameweekData)
       if (cachedGw) {
@@ -176,6 +174,7 @@ function RankingsPageContent() {
       readOpts: RankingsFirestoreReadOptions,
       competitionId: string | null
     ): Promise<{ failed: boolean; title?: string; standings: SeasonRankingEntry[] }> => {
+      if (!isActive()) return { failed: false, standings: [] }
       if (!hadCache) {
         setSeasonLoading(true)
         setSeasonBoardStatus('loading')
@@ -197,7 +196,7 @@ function RankingsPageContent() {
           seasonDoc = await fetchActiveSeasonForRankings(readOpts)
           seasonId = seasonDoc?.seasonId
         }
-        if (abortController.signal.aborted) {
+        if (!isActive()) {
           return { failed: false, standings: [] }
         }
         if (!seasonId) {
@@ -231,7 +230,7 @@ function RankingsPageContent() {
           user?.uid ?? null,
           readOpts
         )
-        if (abortController.signal.aborted) {
+        if (!isActive()) {
           return { failed: false, standings: [] }
         }
         setSeasonRankings(standings)
@@ -244,7 +243,7 @@ function RankingsPageContent() {
         )
         return { failed: false, title, standings }
       } catch (error) {
-        if (abortController.signal.aborted) {
+        if (!isActive()) {
           return { failed: true, standings: [] }
         }
         if (isFirestoreCatalogSkippableError(error)) {
@@ -263,7 +262,7 @@ function RankingsPageContent() {
         setSeasonBoardStatus('error')
         return { failed: true, standings: [] }
       } finally {
-        if (!abortController.signal.aborted) {
+        if (isActive()) {
           setSeasonLoading(false)
         }
       }
@@ -278,7 +277,7 @@ function RankingsPageContent() {
         throw new Error('Gameweek missing')
       }
       const fixtures = await getGameweekFixtureDetails(gameweekId, readOpts)
-      if (abortController.signal.aborted) return null
+      if (!isActive()) return null
       const transformedData = await transformGameweekData(adminGameweek, fixtures)
       if (fixtures.length === 0) {
         return {
@@ -351,29 +350,14 @@ function RankingsPageContent() {
         servedFromCacheRef.current = false
       }
 
-      let allTimeOk = false
       let weeklyPayload: Awaited<ReturnType<typeof loadWeeklyForGameweek>> | null = null
       let weeklyFailed = false
       let seasonFailed = false
       let resolvedCompetitionId: string | null = null
-      let seasonPromise: ReturnType<typeof loadSeason> | null = null
-
-      const allTimeTask = getAllTimeRankings(user, 100)
-        .then((rankingsResult) => {
-          if (abortController.signal.aborted) return rankingsResult
-          allTimeOk = true
-          setAllTimeRankings(rankingsResult)
-          setRankingsLoading(false)
-          return rankingsResult
-        })
-        .catch((err) => {
-          console.error('Error loading all-time rankings:', err)
-          if (!abortController.signal.aborted) {
-            setRankingsError('Failed to load rankings. Please try again later.')
-            setRankingsLoading(false)
-          }
-          return []
-        })
+      let seasonResult: Awaited<ReturnType<typeof loadSeason>> = {
+        failed: false,
+        standings: [],
+      }
 
       try {
         const allGameweeksList = await getAllGameweeks(
@@ -386,18 +370,20 @@ function RankingsPageContent() {
           }
         )
 
-        if (abortController.signal.aborted) return
+        if (!isActive()) return
         const options = await buildRankingsCompetitionOptions(allGameweeksList, {
           uid: user.uid,
           locale,
         })
+        if (!isActive()) return
         setCompetitionOptions(options)
         const ids = options.map((o) => o.id)
         const compFromUrl = searchParams.get('competition')
         const trackFromUrl = parseTrackParam(searchParams.get('track'))
+        const competitionPick = selectedCompetitionIdRef.current
         resolvedCompetitionId =
           (compFromUrl && ids.includes(compFromUrl) && compFromUrl) ||
-          (selectedCompetitionId && ids.includes(selectedCompetitionId) && selectedCompetitionId) ||
+          (competitionPick && ids.includes(competitionPick) && competitionPick) ||
           (trackFromUrl
             ? defaultCompetitionIdForLegacyTrack(trackFromUrl, allGameweeksList)
             : null) ||
@@ -405,7 +391,6 @@ function RankingsPageContent() {
         if (resolvedCompetitionId) {
           setSelectedCompetitionId(resolvedCompetitionId)
         }
-        seasonPromise = loadSeason(readOpts, resolvedCompetitionId)
         const filtered: AdminGameweekData[] = resolvedCompetitionId
           ? (filterGameweeksForCompetition(
               allGameweeksList,
@@ -440,7 +425,7 @@ function RankingsPageContent() {
             currentGameweek,
             readOpts
           )
-          if (abortController.signal.aborted) return
+          if (!isActive()) return
           if (weeklyPayload) {
             weeklyFailed =
               weeklyPayload.sliceStatus === 'error' || weeklyPayload.boardStatus === 'error'
@@ -456,26 +441,45 @@ function RankingsPageContent() {
             setWeeklyRankings(weeklyPayload.rankings)
           }
         }
-      } catch (error) {
-        if (abortController.signal.aborted) return
-        console.error('Error fetching rankings:', error)
-        if (!allTimeOk) {
-          setRankingsError('Failed to load rankings. Please try again later.')
+
+        if (!isActive()) return
+        setWeeklyLoading(false)
+
+        seasonResult = await loadSeason(readOpts, resolvedCompetitionId)
+        if (!isActive()) return
+        seasonFailed = seasonResult.failed
+
+        if (!hadCache) {
+          setRankingsLoading(true)
         }
+        try {
+          const allTimeRows = await getAllTimeRankings(user, 100)
+          if (isActive()) {
+            setAllTimeRankings(allTimeRows)
+            setRankingsError(null)
+          }
+        } catch (err) {
+          console.error('Error loading all-time rankings:', err)
+          if (isActive()) {
+            setRankingsError('Failed to load rankings. Please try again later.')
+          }
+        } finally {
+          if (isActive()) {
+            setRankingsLoading(false)
+          }
+        }
+      } catch (error) {
+        if (!isActive()) return
+        console.error('Error fetching rankings:', error)
         weeklyFailed = true
         setWeeklyBoardStatus('error')
         setWeeklySliceStatus('error')
-      } finally {
-        if (!abortController.signal.aborted) {
-          setRankingsLoading(false)
+        if (isActive()) {
           setWeeklyLoading(false)
         }
       }
 
-      const seasonResult = await (seasonPromise ?? Promise.resolve({ failed: false, standings: [] }))
-      if (abortController.signal.aborted) return
-
-      seasonFailed = seasonResult.failed
+      if (!isActive()) return
       const stale = servedFromCacheRef.current
       setServedFromFirestoreCache(stale)
       lastLoadMetaRef.current.at = Date.now()
@@ -509,7 +513,7 @@ function RankingsPageContent() {
           locale,
           uid: cacheUid,
           currentGameweekId: weeklyPayload.gameweekId ?? null,
-          trackId: selectedTrackId ?? undefined,
+          trackId: urlTrack ?? (hadCache ? sessionCache?.trackId : undefined),
           competitionId: resolvedCompetitionId ?? undefined,
           gameweekData: serializeRankingsSessionGameweek(weeklyPayload.transformed),
           weeklyRankings: weeklyPayload.rankings,
@@ -544,7 +548,7 @@ function RankingsPageContent() {
     }
 
     return () => abortController.abort()
-  }, [user, locale, reloadKey, cacheUid, searchParams, selectedTrackId, selectedCompetitionId])
+  }, [user, locale, reloadKey, cacheUid, searchParams])
 
   useEffect(() => {
     const onResume = () => {

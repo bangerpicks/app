@@ -32,6 +32,7 @@ import { User } from 'firebase/auth'
 import { coalesceProfilePhotoUrl } from './profile-photo.mjs'
 import { db } from './firebase'
 import { RankingEntry } from '@/types/dashboard'
+import type { UserEntitlements } from '@/types/entitlements'
 import { readWithTimeoutAndRetry, withTimeout } from './firestore-utils'
 
 const USER_PROFILE_READ_TIMEOUT_MS = 12_000
@@ -72,6 +73,11 @@ async function fetchUserDocumentData(uid: string): Promise<UserDocument | null> 
 /**
  * Single deduped users/{uid} read for header, onboarding, and display name.
  */
+export async function getUserDocumentByUid(uid: string): Promise<UserDocument | null> {
+  if (!uid) return null
+  return fetchUserDocumentData(uid)
+}
+
 export async function loadUserDocument(
   user: User | null | undefined
 ): Promise<UserDocument | null> {
@@ -140,6 +146,7 @@ export interface UserDocument {
   lastCompletedGameweekId?: string | null
   seasonTitles?: number
   seasonPodiums?: number
+  entitlements?: UserEntitlements
   createdAt: Timestamp
   lastUpdated: Timestamp
 }

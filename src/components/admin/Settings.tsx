@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { getAppSettings, updateAppSettings, getActiveGameweek, forceOpenActiveGameweek } from '@/lib/admin'
 import { Save, Loader2, AlertTriangle } from 'lucide-react'
 import { OpsBackfillPanel } from './OpsBackfillPanel'
+import { DEFAULT_LOCK_MINUTES_BEFORE_KICKOFF } from '@/lib/gameweek-constants'
 
 interface SettingsProps {
   onUpdate?: () => void
@@ -14,10 +15,16 @@ export function Settings({ onUpdate }: SettingsProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const [deadlineOffsetMinutes, setDeadlineOffsetMinutes] = useState<number>(60)
+  const [deadlineOffsetMinutes, setDeadlineOffsetMinutes] = useState<number>(
+    DEFAULT_LOCK_MINUTES_BEFORE_KICKOFF
+  )
   const [forceOpenActive, setForceOpenActive] = useState<boolean>(false)
   const [activeGameweekName, setActiveGameweekName] = useState<string | null>(null)
   const [hasActiveGameweek, setHasActiveGameweek] = useState<boolean>(false)
+  const [betaClaimEnabled, setBetaClaimEnabled] = useState(true)
+  const [maxCompetitionsPerHost, setMaxCompetitionsPerHost] = useState(3)
+  const [defaultMaxMembers, setDefaultMaxMembers] = useState(50)
+  const [fixtureSearchDailyCap, setFixtureSearchDailyCap] = useState(30)
 
   useEffect(() => {
     loadSettings()
@@ -30,6 +37,17 @@ export function Settings({ onUpdate }: SettingsProps) {
       const settings = await getAppSettings()
       if (settings?.gameweekDeadlineOffsetMinutes !== undefined) {
         setDeadlineOffsetMinutes(settings.gameweekDeadlineOffsetMinutes)
+      }
+      if (settings?.hostPremium) {
+        const hp = settings.hostPremium
+        if (hp.betaClaimEnabled !== undefined) setBetaClaimEnabled(hp.betaClaimEnabled)
+        if (hp.maxCompetitionsPerHost !== undefined) {
+          setMaxCompetitionsPerHost(hp.maxCompetitionsPerHost)
+        }
+        if (hp.defaultMaxMembers !== undefined) setDefaultMaxMembers(hp.defaultMaxMembers)
+        if (hp.fixtureSearchDailyCap !== undefined) {
+          setFixtureSearchDailyCap(hp.fixtureSearchDailyCap)
+        }
       }
       
       // Load active gameweek force-open status
@@ -57,13 +75,19 @@ export function Settings({ onUpdate }: SettingsProps) {
       setError(null)
       setSuccess(false)
 
-      if (deadlineOffsetMinutes < 1) {
-        setError('Lock offset must be at least 1 minute before kickoff')
+      if (deadlineOffsetMinutes < 0) {
+        setError('Lock offset cannot be negative')
         return
       }
 
       await updateAppSettings({
         gameweekDeadlineOffsetMinutes: deadlineOffsetMinutes,
+        hostPremium: {
+          betaClaimEnabled,
+          maxCompetitionsPerHost,
+          defaultMaxMembers,
+          fixtureSearchDailyCap,
+        },
       })
 
       setSuccess(true)
@@ -143,7 +167,7 @@ export function Settings({ onUpdate }: SettingsProps) {
           </label>
           <p className="text-sm text-ivory opacity-70 mb-3">
             Minutes before the first kickoff when picks lock for new gameweeks (admins can override per week).
-            Default is 60 minutes (1 hour).
+            Default is 0 (lock at first kickoff).
           </p>
           <div className="flex items-center gap-4">
             <input
@@ -205,6 +229,53 @@ export function Settings({ onUpdate }: SettingsProps) {
                 </div>
               </>
             )}
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-gray-700 space-y-4">
+          <h3 className="text-lg font-semibold text-ivory">Host competitions (beta)</h3>
+          <label className="flex items-center gap-2 text-sm text-ivory">
+            <input
+              type="checkbox"
+              checked={betaClaimEnabled}
+              onChange={(e) => setBetaClaimEnabled(e.target.checked)}
+            />
+            Allow free &quot;Become a host&quot; claims
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <span className="text-xs text-ivory/70">Max competitions per host</span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={maxCompetitionsPerHost}
+                onChange={(e) => setMaxCompetitionsPerHost(Number(e.target.value) || 1)}
+                className="mt-1 w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-[10px] text-ivory"
+              />
+            </div>
+            <div>
+              <span className="text-xs text-ivory/70">Default max members</span>
+              <input
+                type="number"
+                min={2}
+                max={500}
+                value={defaultMaxMembers}
+                onChange={(e) => setDefaultMaxMembers(Number(e.target.value) || 50)}
+                className="mt-1 w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-[10px] text-ivory"
+              />
+            </div>
+            <div>
+              <span className="text-xs text-ivory/70">Fixture searches / day / host</span>
+              <input
+                type="number"
+                min={5}
+                max={200}
+                value={fixtureSearchDailyCap}
+                onChange={(e) => setFixtureSearchDailyCap(Number(e.target.value) || 30)}
+                className="mt-1 w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-[10px] text-ivory"
+              />
+            </div>
           </div>
         </div>
 

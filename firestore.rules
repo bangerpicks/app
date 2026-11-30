@@ -79,8 +79,15 @@ service cloud.firestore {
       return status in ['active', 'completed', 'archived'];
     }
 
+    function gameweekCreatedByAuthUser(gameweekId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/gameweeks/$(gameweekId))
+        && get(/databases/$(database)/documents/gameweeks/$(gameweekId)).data.get('createdBy', '') == request.auth.uid;
+    }
+
     function gameweekReadable(gameweekId) {
       return isAdmin()
+        || gameweekCreatedByAuthUser(gameweekId)
         || (
           exists(/databases/$(database)/documents/gameweeks/$(gameweekId))
           && isPublicGameweekStatus(get(/databases/$(database)/documents/gameweeks/$(gameweekId)).data.get('status', ''))
@@ -623,6 +630,11 @@ service cloud.firestore {
         allow create, update: if isOwner(userId) && validHomeMembershipSummary();
         allow delete: if false;
       }
+
+      match /hostUsage/{docId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
     }
 
     function cacheCreateOk(userId) {
@@ -648,7 +660,7 @@ service cloud.firestore {
       return /databases/$(database)/documents/predictions/$(fixtureId)/entries/$(request.auth.uid);
     }
 
-    // Hide opponents' raw entry docs until lock; Rankings pick columns use weeklyStandings (always built server-side).
+    // Hide opponents' raw entry docs until lock; Rankings pick columns use weeklyStandings (picks omitted until lock).
     function predictionEntryReadable(entryUid, fixtureId) {
       return isAdmin()
         || isOwner(entryUid)
@@ -777,9 +789,18 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    function validHostCompetitionMemberCountJoin() {
+      return isSignedIn()
+        && resource.data.get('createdByHost', false) == true
+        && resource.data.get('status', 'active') == 'active'
+        && changedKeys().hasOnly(['memberCount', 'updatedAt'])
+        && request.resource.data.memberCount == resource.data.get('memberCount', 0) + 1;
+    }
+
     match /competitions/{competitionId} {
       allow read: if competitionReadable(competitionId);
-      allow create, update, delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || validHostCompetitionMemberCountJoin();
     }
 
     match /joinCodes/{code} {
@@ -791,7 +812,9 @@ service cloud.firestore {
       // Drafts are admin-only. Public list queries must constrain status to
       // active, completed, or archived (rules are not filters).
       // playerCount is the public unique-predictor total for the signed-out dashboard.
-      allow read: if isAdmin() || isPublicGameweekStatus(resource.data.status);
+      allow read: if isAdmin()
+        || isPublicGameweekStatus(resource.data.status)
+        || (isSignedIn() && resource.data.get('createdBy', '') == request.auth.uid);
       allow create: if isAdmin();
       allow update: if isPredictorJoin(gameweekId) || isAdmin();
       allow delete: if isAdmin();

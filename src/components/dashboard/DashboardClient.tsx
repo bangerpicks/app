@@ -6,7 +6,6 @@ import { IntroSection } from './IntroSection'
 import { CompetitionsSection } from './CompetitionsSection'
 import { GameweekData } from '@/types/dashboard'
 import type { CompetitionDocument, CompetitionPlayCard } from '@/types/competition'
-
 interface DashboardClientProps {
   gameweeks?: GameweekData[]
   competitionCards?: CompetitionPlayCard[]
@@ -35,11 +34,11 @@ export function DashboardClient({
       mainClassName="flex-1 px-4 sm:px-5 py-2.5 pb-bottom-nav flex flex-col items-center gap-5 overflow-x-hidden"
     >
       <div className="w-full max-w-5xl mx-auto flex flex-col items-center gap-5 lg:gap-6">
-        {!isSignedIn ? (
+        {!isSignedIn && (
           <div className="w-full">
             <IntroSection isSignedIn={false} />
           </div>
-        ) : null}
+        )}
 
         {(competitionCards?.length ?? 0) > 0 ||
         comingSoonCompetitions.length > 0 ||

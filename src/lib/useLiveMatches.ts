@@ -3,76 +3,10 @@
 import { useEffect, useState, useRef } from 'react'
 import type { Unsubscribe } from 'firebase/firestore'
 import { subscribeGameweekFixturesPool } from './gameweek-fixtures-pool'
-import { MatchCardData, Prediction } from '@/types/dashboard'
-import { GameweekFixtureData } from '@/lib/admin'
-import { FormResult } from '@/types/dashboard'
+import { FormResult, MatchCardData, Prediction } from '@/types/dashboard'
 import { formatMatchKickoffTime } from '@/lib/locale-format'
-import {
-  mapApiFootballStatusToMatchStatus,
-  venueFromApiFootball,
-} from '@/lib/match-card-display'
-import { marketOddsFromFirestoreData } from '@/lib/market-odds-firestore'
+import { convertGameweekFixtureToMatchCard } from '@/lib/convert-gameweek-fixture'
 import type { Locale } from '@/i18n/config'
-
-/**
- * Convert GameweekFixtureData to MatchCardData, preserving team positions and forms
- */
-function convertFixtureToMatchCard(
-  fixtureData: GameweekFixtureData,
-  teamPositions: Map<number, number> = new Map(),
-  teamForms: Map<number, FormResult[]> = new Map(),
-  locale: Locale = 'en'
-): MatchCardData {
-  const fixture = fixtureData.fixture.fixture
-  const fixtureDate = new Date(fixture.date)
-
-  const matchStatus = mapApiFootballStatusToMatchStatus(fixture.status.short)
-
-  // Get score if available
-  const score = fixtureData.fixture.goals.home !== null && fixtureData.fixture.goals.away !== null
-    ? {
-        home: fixtureData.fixture.goals.home,
-        away: fixtureData.fixture.goals.away,
-      }
-    : undefined
-
-  // Get minute for live matches
-  const minute = fixture.status.elapsed ?? undefined
-
-  return {
-    fixtureId: fixtureData.fixtureId,
-    league: {
-      id: fixtureData.league.id,
-      name: fixtureData.league.name,
-      logo: fixtureData.league.logo,
-    },
-    venue: venueFromApiFootball(fixture.venue),
-    date: fixtureDate,
-    time: formatMatchKickoffTime(fixtureDate, locale),
-    homeTeam: {
-      id: fixtureData.teams.home.id,
-      name: fixtureData.teams.home.name,
-      logo: fixtureData.teams.home.logo,
-      position: teamPositions.get(fixtureData.teams.home.id),
-      form: teamForms.get(fixtureData.teams.home.id) || [],
-    },
-    awayTeam: {
-      id: fixtureData.teams.away.id,
-      name: fixtureData.teams.away.name,
-      logo: fixtureData.teams.away.logo,
-      position: teamPositions.get(fixtureData.teams.away.id),
-      form: teamForms.get(fixtureData.teams.away.id) || [],
-    },
-    matchStatus,
-    minute,
-    score,
-    whyItMatters: fixtureData.whyItMatters,
-    whyItMatters_esMX: fixtureData.whyItMatters_esMX,
-    officialPick: fixtureData.officialPick,
-    officialConfidence: fixtureData.officialConfidence,
-    marketOdds: marketOddsFromFirestoreData(fixtureData.marketOdds),
-  }
-}
 
 /**
  * Compare two match arrays to see if they're different
@@ -89,6 +23,12 @@ function matchesChanged(prev: MatchCardData[], next: MatchCardData[]): boolean {
     if (p.matchStatus !== n.matchStatus) return true
     if (p.minute !== n.minute) return true
     if (p.score?.home !== n.score?.home || p.score?.away !== n.score?.away) return true
+    if (p.stoppageTime !== n.stoppageTime) return true
+    if (p.halftimeScore?.home !== n.halftimeScore?.home || p.halftimeScore?.away !== n.halftimeScore?.away) {
+      return true
+    }
+    if (p.referee !== n.referee || p.round !== n.round) return true
+    if (JSON.stringify(p.matchCentre) !== JSON.stringify(n.matchCentre)) return true
     
     // Check if user prediction changed
     const pPred = p.userPrediction
@@ -330,12 +270,10 @@ export function useLiveMatches(
             const homeHasForm = teamFormsRef.current.has(homeId)
             const awayHasForm = teamFormsRef.current.has(awayId)
             
-            const match = convertFixtureToMatchCard(
-              fixtureData,
-              teamPositionsRef.current,
-              teamFormsRef.current,
-              localeRef.current
-            )
+            const match = convertGameweekFixtureToMatchCard(fixtureData, localeRef.current, {
+              positions: teamPositionsRef.current,
+              forms: teamFormsRef.current,
+            })
             // Merge back user predictions from initial matches
             const userPrediction = userPredictionsRef.current.get(match.fixtureId)
             

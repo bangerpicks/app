@@ -40,7 +40,11 @@ function mapApiFootballStatusToMatchStatus(apiStatus) {
     apiStatus === '1H' ||
     apiStatus === '2H' ||
     apiStatus === 'ET' ||
-    apiStatus === 'P'
+    apiStatus === 'BT' ||
+    apiStatus === 'P' ||
+    apiStatus === 'SUSP' ||
+    apiStatus === 'INT' ||
+    apiStatus === 'LIVE'
   ) {
     return 'LIVE'
   }
@@ -52,7 +56,7 @@ test('mapApiFootballStatusToMatchStatus maps HT to HT', () => {
 })
 
 test('mapApiFootballStatusToMatchStatus maps in-play to LIVE', () => {
-  for (const code of ['1H', '2H', 'ET', 'P']) {
+  for (const code of ['1H', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']) {
     assert.equal(mapApiFootballStatusToMatchStatus(code), 'LIVE', code)
   }
 })

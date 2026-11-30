@@ -640,6 +640,20 @@ While Firestore doesn't enforce schema validation, the application should valida
 6. **Security first**: Always enforce rules, validate on client and server
 7. **Batch operations**: Use batch writes for multiple operations
 
+## Host competitions (beta)
+
+**`users/{uid}.entitlements`** (callable/admin writes only)
+
+- `hostPremium`, `hostPremiumSource`, `hostPremiumClaimedAt`, `hostPremiumExpiresAt`
+
+**`competitions/{id}`** (host-created via Cloud Functions)
+
+- `createdByHost`, `ownerUid`, `slateMode`, `followedLeagueId`, `followedLeagueSeason`, `hostTimezone`
+
+**`users/{uid}/hostUsage/{docId}`**
+
+- Daily fixture search counters for `hostSearchFixtures` rate limits (server-only writes)
+
 ## Migration Notes
 
 When migrating from the legacy app:

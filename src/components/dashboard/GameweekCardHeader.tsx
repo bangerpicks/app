@@ -1,5 +1,4 @@
-import { Cog6ToothIcon } from '@heroicons/react/24/outline'
-import { Globe, Medal, Trophy } from 'lucide-react'
+import { Globe, Medal, MoreVertical, Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { GameweekCardBranding, GameweekCardIcon } from '@/lib/gameweek-card-branding'
 import type { CompetitionLeagueBrand } from '@/lib/competition-league-brand'
@@ -22,6 +21,8 @@ export interface GameweekCardHeaderProps {
   markFallback?: ReactNode
   headingLevel?: 'h2' | 'h3'
   onOpenLeagueActions?: () => void
+  /** Accessible name for the league actions control (required when menu is shown). */
+  leagueActionsAriaLabel?: string
 }
 
 /** Shared header shell for dashboard gameweek / competition cards. */
@@ -34,6 +35,7 @@ export function GameweekCardHeader({
   markFallback,
   headingLevel = 'h2',
   onOpenLeagueActions,
+  leagueActionsAriaLabel = 'League menu',
 }: GameweekCardHeaderProps) {
   const HeaderIcon = CARD_ICONS[icon]
   const fallback =
@@ -71,9 +73,10 @@ export function GameweekCardHeader({
             e.stopPropagation()
             onOpenLeagueActions()
           }}
-          aria-label="League options"
+          aria-label={leagueActionsAriaLabel}
+          aria-haspopup="dialog"
         >
-          <Cog6ToothIcon className="h-6 w-6" strokeWidth={2} />
+          <MoreVertical className="h-6 w-6" strokeWidth={2.25} aria-hidden />
         </button>
       ) : null}
     </div>

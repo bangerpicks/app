@@ -20,17 +20,11 @@ import {
   getGameweekById,
   getGameweekFixtures,
   AdminGameweekData,
-  GameweekFixtureData,
 } from '@/lib/admin'
 import { useLiveMatches } from '@/lib/useLiveMatches'
 import { useLanguage } from '@/lib/LanguageProvider'
 import { formatMatchKickoffTime } from '@/lib/locale-format'
-import {
-  mapApiFootballStatusToMatchStatus,
-  venueFromApiFootball,
-} from '@/lib/match-card-display'
-import { marketOddsFromFirestoreData } from '@/lib/market-odds-firestore'
-import type { Locale } from '@/i18n/config'
+import { convertGameweekFixtureToMatchCard } from '@/lib/convert-gameweek-fixture'
 import { fetchCurrentGameweek, resolvePlayerCountFromGameweek, LoadBudget } from '@/lib/gameweek-selection'
 import { convertAdminGameweekToGameweekData } from '@/lib/convert-gameweek-data'
 import { resolveCompetitionForAdminGameweek } from '@/lib/competitions'
@@ -51,61 +45,6 @@ function convertFormString(formString: string): FormResult[] {
     .slice(-5)
     .split('')
     .filter((char): char is FormResult => char === 'W' || char === 'D' || char === 'L')
-}
-
-function convertFixtureToMatchCard(
-  fixtureData: GameweekFixtureData,
-  teamPositions: Map<number, number> = new Map(),
-  teamForms: Map<number, FormResult[]> = new Map(),
-  locale: Locale = 'en'
-): MatchCardData {
-  const fixture = fixtureData.fixture.fixture
-  const fixtureDate = new Date(fixture.date)
-  const matchStatus = mapApiFootballStatusToMatchStatus(fixture.status.short)
-
-  const score =
-    fixtureData.fixture.goals.home !== null && fixtureData.fixture.goals.away !== null
-      ? {
-          home: fixtureData.fixture.goals.home,
-          away: fixtureData.fixture.goals.away,
-        }
-      : undefined
-
-  const minute = fixture.status.elapsed ?? undefined
-
-  return {
-    fixtureId: fixtureData.fixtureId,
-    league: {
-      id: fixtureData.league.id,
-      name: fixtureData.league.name,
-      logo: fixtureData.league.logo,
-    },
-    venue: venueFromApiFootball(fixture.venue),
-    date: fixtureDate,
-    time: formatMatchKickoffTime(fixtureDate, locale),
-    homeTeam: {
-      id: fixtureData.teams.home.id,
-      name: fixtureData.teams.home.name,
-      logo: fixtureData.teams.home.logo,
-      position: teamPositions.get(fixtureData.teams.home.id),
-      form: teamForms.get(fixtureData.teams.home.id) || [],
-    },
-    awayTeam: {
-      id: fixtureData.teams.away.id,
-      name: fixtureData.teams.away.name,
-      logo: fixtureData.teams.away.logo,
-      position: teamPositions.get(fixtureData.teams.away.id),
-      form: teamForms.get(fixtureData.teams.away.id) || [],
-    },
-    matchStatus,
-    minute,
-    score,
-    whyItMatters: fixtureData.whyItMatters,
-    whyItMatters_esMX: fixtureData.whyItMatters_esMX,
-    officialPick: fixtureData.officialPick,
-    officialConfidence: fixtureData.officialConfidence,
-    marketOdds: marketOddsFromFirestoreData(fixtureData.marketOdds),
-  }
 }
 
 function PicksPageContent() {
@@ -275,7 +214,10 @@ function PicksPageContent() {
         const compose = (): MatchCardData[] =>
           fixtures
             .map((fixture) => {
-              const card = convertFixtureToMatchCard(fixture, teamPositions, teamForms, locale)
+              const card = convertGameweekFixtureToMatchCard(fixture, locale, {
+                positions: teamPositions,
+                forms: teamForms,
+              })
               return predictionMap
                 ? { ...card, userPrediction: predictionMap.get(card.fixtureId) || null }
                 : card
@@ -357,7 +299,12 @@ function PicksPageContent() {
         if (abortController.signal.aborted) return
         // Session cache stays pick-free (picks always come from Firestore).
         const cachedMatches = fixtures
-          .map((fixture) => convertFixtureToMatchCard(fixture, teamPositions, teamForms, locale))
+          .map((fixture) =>
+            convertGameweekFixtureToMatchCard(fixture, locale, {
+              positions: teamPositions,
+              forms: teamForms,
+            })
+          )
           .sort((a, b) => a.date.getTime() - b.date.getTime())
         writeDashboardSessionCache(cacheUid, locale, {
           gameweekId: gwId,

@@ -200,15 +200,17 @@ function timestampMs(value: unknown): number | null {
 
 /**
  * Whether weeklyStandings should include each player's pick columns for Rankings.
- * Visible for every round except forceOpenForTesting (picks may still change arbitrarily).
- * Direct predictions/{fixture}/entries reads stay hidden until lock (Firestore rules).
+ * Same window as Firestore rules: hidden until lock (or completed); omitted for forceOpenForTesting.
  */
 export function weeklyPicksVisible(
   gameweek: { status?: string; lockAt?: unknown; deadline?: unknown; forceOpenForTesting?: boolean },
-  _nowMs: number
+  nowMs: number
 ): boolean {
   if (gameweek.forceOpenForTesting === true) return false
-  return true
+  if (gameweek.status === 'completed') return true
+  const lockMs = timestampMs(gameweek.lockAt) ?? timestampMs(gameweek.deadline)
+  if (lockMs == null) return false
+  return nowMs >= lockMs
 }
 
 /**
@@ -230,7 +232,7 @@ export function weeklyStandingsNeedsRefresh(params: {
   const players = typeof params.playerCount === 'number' ? params.playerCount : 0
   const rows = typeof params.entryCount === 'number' ? params.entryCount : 0
   if (players > 0 && rows === 0) return true
-  if (params.picksVisibleNow && !params.docPicksVisible) return true
+  if (params.picksVisibleNow !== params.docPicksVisible) return true
   if (params.dirtyAtMs != null && params.dirtyAtMs > params.builtAtMs) return true
   return false
 }

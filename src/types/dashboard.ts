@@ -58,6 +58,82 @@ export interface MarketOddsSnapshot {
   apiUpdatedAt?: string
 }
 
+export type MatchEventType = 'Goal' | 'Card' | 'Subst' | 'Var'
+export type AbsenceType = 'Missing Fixture' | 'Questionable'
+
+export interface MatchCentrePlayer {
+  id: number
+  name: string
+  number: number | null
+  pos: string | null
+  grid: string | null
+}
+
+export interface MatchCentreLineupSide {
+  formation: string | null
+  coach: string | null
+  startXI: MatchCentrePlayer[]
+  subs: MatchCentrePlayer[]
+}
+
+export interface MatchCentreEvent {
+  minute: number | null
+  extra: number | null
+  teamId: number | null
+  type: MatchEventType
+  detail: string | null
+  playerId: number | null
+  playerName: string | null
+  assistName: string | null
+}
+
+export interface MatchCentreStatSide {
+  possession: string | null
+  shotsOnGoal: number | null
+  totalShots: number | null
+  corners: number | null
+  fouls: number | null
+  yellowCards: number | null
+  redCards: number | null
+}
+
+export interface MatchCentreAbsence {
+  playerId: number
+  name: string
+  photo: string
+  type: AbsenceType
+  reason: string | null
+}
+
+export interface MatchCentreComparison {
+  form: { home: string; away: string } | null
+  attack: { home: string; away: string } | null
+  defence: { home: string; away: string } | null
+  h2h: { homeWins: number; draws: number; awayWins: number }
+}
+
+export interface MatchCentre {
+  events: MatchCentreEvent[]
+  lineups: {
+    confirmed: boolean
+    home: MatchCentreLineupSide | null
+    away: MatchCentreLineupSide | null
+  } | null
+  statistics: {
+    home: MatchCentreStatSide
+    away: MatchCentreStatSide
+  } | null
+  absences: {
+    home: MatchCentreAbsence[]
+    away: MatchCentreAbsence[]
+  } | null
+  comparison: MatchCentreComparison | null
+  formations: {
+    home: string | null
+    away: string | null
+  } | null
+}
+
 export interface MatchCardData {
   fixtureId: number
   league: {
@@ -72,12 +148,21 @@ export interface MatchCardData {
   awayTeam: TeamInfo
   userPrediction?: Prediction | null
   matchStatus?: string // NS, 1H, HT, 2H, FT, LIVE, etc.
+  /** API-Football status.short, kept so HT score can tell 1H from 2H. */
+  statusShort?: string
   minute?: number // Current minute of the match (for LIVE matches)
   stoppageTime?: number // Stoppage time in minutes (for LIVE matches)
   score?: {
     home: number
     away: number
   }
+  halftimeScore?: {
+    home: number
+    away: number
+  }
+  referee?: string
+  round?: string
+  matchCentre?: MatchCentre
   whyItMatters?: string
   whyItMatters_esMX?: string
   officialPick?: Prediction

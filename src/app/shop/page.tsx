@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/lib/AuthProvider'
 import { ShopClient } from '@/components/dashboard/ShopClient'
-import { ShopComingSoon } from '@/components/dashboard/ShopComingSoon'
 import { NotSignedIn } from '@/components/dashboard/NotSignedIn'
 import { ShopItem } from '@/types/shop'
 import { getUserData } from '@/lib/users'
@@ -89,14 +88,6 @@ export default function ShopPage() {
         </div>
       </div>
     )
-  }
-
-  // Check if coming soon mode is enabled via environment variable
-  const isComingSoon = process.env.NEXT_PUBLIC_SHOP_COMING_SOON === 'true'
-
-  // Render coming soon page if enabled
-  if (isComingSoon) {
-    return <ShopComingSoon username={username} />
   }
 
   // Show loading while fetching shop items

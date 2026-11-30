@@ -35,7 +35,7 @@ export function AppShell({
   return (
     <div
       ref={containerRef}
-      className={`relative min-h-[100dvh] min-h-screen bg-midnight-violet flex flex-col min-h-0 ${
+      className={`relative min-h-[100dvh] min-h-screen bg-midnight-violet flex flex-col min-h-0 pt-[env(safe-area-inset-top,0px)] lg:pt-0 ${
         shellClassName ?? ''
       }`}
     >

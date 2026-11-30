@@ -138,7 +138,11 @@ export function mapApiFootballStatusToMatchStatus(apiStatus: string): string {
     apiStatus === '1H' ||
     apiStatus === '2H' ||
     apiStatus === 'ET' ||
-    apiStatus === 'P'
+    apiStatus === 'BT' ||
+    apiStatus === 'P' ||
+    apiStatus === 'SUSP' ||
+    apiStatus === 'INT' ||
+    apiStatus === 'LIVE'
   ) {
     return 'LIVE'
   }

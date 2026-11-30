@@ -1,5 +1,5 @@
 /** Minutes before first kickoff used when settings do not override. */
-export const DEFAULT_LOCK_MINUTES_BEFORE_KICKOFF = 60
+export const DEFAULT_LOCK_MINUTES_BEFORE_KICKOFF = 0
 
 /** Missing type is treated as flagship (backward compatible). */
 export function isFlagshipGameweek(gw: { type?: string }): boolean {

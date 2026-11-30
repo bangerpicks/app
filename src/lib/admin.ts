@@ -32,6 +32,7 @@ import {
   markServedFromCacheRef,
   type LoadBudget,
 } from './firestore-server-read'
+import type { HostPremiumSettings } from '@/types/entitlements'
 
 export type { LoadBudget } from './firestore-server-read'
 
@@ -50,7 +51,7 @@ import { getActiveSeason } from './seasons'
 import { shouldAppendGameweekToSeason } from './season-standings.mjs'
 import { competitionIdForGameweek, DEFAULT_FLAGSHIP_ID } from './competition-catalog.mjs'
 import type { GameweekFixtureEditorial } from '@/types/admin'
-import type { MarketOddsSnapshot } from '@/types/dashboard'
+import type { MarketOddsSnapshot, MatchCentre } from '@/types/dashboard'
 
 /**
  * Generate cache key for fixture search
@@ -216,6 +217,7 @@ export interface GameweekFixtureData {
   marketOdds?: MarketOddsSnapshot & {
     fetchedAt?: Timestamp
   }
+  matchCentre?: MatchCentre
 }
 
 function pickFixtureEditorial(data: Record<string, unknown>): GameweekFixtureEditorial {
@@ -923,7 +925,8 @@ export interface AppSettings {
   shopEnabled?: boolean
   minRedemptionPoints?: number
   defaultFixturesPerWeek?: number
-  gameweekDeadlineOffsetMinutes?: number // Minutes after first game starts (default: 5)
+  gameweekDeadlineOffsetMinutes?: number // Minutes before first kickoff (default: 0)
+  hostPremium?: HostPremiumSettings
   updatedAt?: Timestamp
 }
 

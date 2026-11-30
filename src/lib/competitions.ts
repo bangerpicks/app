@@ -103,6 +103,11 @@ function mapCompetitionDoc(
     tagline: data.tagline as string | undefined,
     tagline_esMX: data.tagline_esMX as string | undefined,
     primaryLeagueId: data.primaryLeagueId as number | undefined,
+    slateMode: data.slateMode as CompetitionDocument['slateMode'],
+    followedLeagueId: data.followedLeagueId as number | undefined,
+    followedLeagueSeason: data.followedLeagueSeason as number | undefined,
+    hostTimezone: data.hostTimezone as string | undefined,
+    createdByHost: data.createdByHost as boolean | undefined,
     playCard: data.playCard as CompetitionDocument['playCard'],
     createdAt: data.createdAt as CompetitionDocument['createdAt'],
     updatedAt: data.updatedAt as CompetitionDocument['updatedAt'],
@@ -691,12 +696,37 @@ async function loadActiveGameweeksForHome(
   return rawGameweeks
 }
 
-/** Paid private host creation — gated until Stripe entitlements. */
+/** Host competition creation — requires host premium (see hostCreateCompetition). */
 export async function createPrivateCompetitionIfEntitled(
-  _uid: string,
-  _input: Omit<CreateCompetitionInput, 'visibility'>
-): Promise<{ ok: false; reason: 'paid-feature' }> {
-  return { ok: false, reason: 'paid-feature' }
+  uid: string,
+  input: Omit<CreateCompetitionInput, 'visibility'> & {
+    slateMode?: import('@/types/competition').CompetitionSlateMode
+    followedLeagueId?: number
+  }
+): Promise<
+  | { ok: true; competitionId: string }
+  | { ok: false; reason: 'paid-feature' | 'error'; message?: string }
+> {
+  const { isHostPremiumActive } = await import('./host-premium')
+  const { getUserDocumentByUid } = await import('./users')
+  const user = await getUserDocumentByUid(uid)
+  if (!isHostPremiumActive(user?.entitlements)) {
+    return { ok: false, reason: 'paid-feature' }
+  }
+  try {
+    const { hostCreateCompetition } = await import('./host-competitions')
+    const { competitionId } = await hostCreateCompetition({
+      displayName: input.displayName,
+      displayName_esMX: input.displayName_esMX,
+      visibility: 'unlisted',
+      slateMode: input.slateMode ?? 'manual',
+      followedLeagueId: input.followedLeagueId,
+    })
+    return { ok: true, competitionId }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to create competition'
+    return { ok: false, reason: 'error', message }
+  }
 }
 
 export async function listPublicCompetitionSummaries(): Promise<CompetitionDocument[]> {

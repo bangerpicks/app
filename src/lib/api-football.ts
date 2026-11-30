@@ -26,6 +26,7 @@ export interface APIFootballFixture {
       long: string
       short: string
       elapsed: number | null
+      extra?: number | null
     }
   }
   league: {

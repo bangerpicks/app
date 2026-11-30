@@ -9,10 +9,23 @@ import { useTranslations } from 'next-intl'
 import { ChevronLeftIcon as ChevronLeftSolidIcon } from '@heroicons/react/24/solid'
 import { MY_GAMES_HOME_PATH } from '@/lib/app-routes'
 import {
-  dashboardNavItems,
+  mobileBottomNavItems,
   isDashboardNavItemActive,
   isDashboardBackNavRoute,
 } from './dashboard-nav'
+import { BottomNavProfileTabIcon } from './BottomNavProfileTabIcon'
+import { BottomNavLeaderboardTabIcon } from './BottomNavLeaderboardTabIcon'
+
+const PROFILE_TAB_HREF = '/profile/'
+const RANKINGS_TAB_HREF = '/rankings/'
+
+/** Shared geometry so custom icons, heroicons, and labels line up across tabs. */
+const BOTTOM_NAV_ICON_SLOT =
+  'flex h-7 w-full shrink-0 items-center justify-center sm:h-8'
+const BOTTOM_NAV_LABEL_SLOT =
+  'flex min-h-[2rem] w-full shrink-0 items-center justify-center px-px text-center'
+const BOTTOM_NAV_LABEL_TEXT =
+  'line-clamp-2 max-w-full text-[10px] font-semibold leading-[1.15] tracking-[0.3px] text-midnight-violet sm:text-[11px]'
 
 export function BottomNavigation() {
   const pathname = usePathname()
@@ -33,13 +46,13 @@ export function BottomNavigation() {
     <nav
       data-bottom-nav
       aria-label={t('common.mainNavAria')}
-      className="fixed bottom-0 left-0 right-0 z-[120] h-[84px] bg-lime-yellow rounded-t-[10px] px-2 sm:px-5 py-2 flex items-center justify-between lg:hidden pointer-events-auto"
+      className="fixed bottom-0 left-0 right-0 z-[120] h-[84px] bg-lime-yellow rounded-t-[10px] px-1 sm:px-2 pt-1.5 flex items-stretch justify-between gap-0.5 lg:hidden pointer-events-auto"
       style={{
         bottom: viewportBottomInset,
         paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))',
       }}
     >
-      {dashboardNavItems.map((item) => {
+      {mobileBottomNavItems.map((item) => {
         const dashboardAsBack =
           dashboardTabAsBack && item.href === MY_GAMES_HOME_PATH
         const isActive =
@@ -53,27 +66,44 @@ export function BottomNavigation() {
           ? tPicks('backToDashboard')
           : t(item.labelKey)
         const emphasized = isActive || dashboardAsBack
+        const isProfileTab = item.href === PROFILE_TAB_HREF
+        const isRankingsTab = item.href === RANKINGS_TAB_HREF
 
         return (
           <Link
             key={item.href}
             href={item.href}
-            className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 sm:gap-1.5 touch-manipulation"
+            className="flex min-h-0 flex-1 flex-col items-center touch-manipulation"
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}
           >
-            <Icon
-              className={`w-7 h-7 sm:w-8 sm:h-8 shrink-0 text-midnight-violet ${
-                emphasized ? 'opacity-100' : 'opacity-65'
-              }`}
-              aria-hidden="true"
-            />
-            <span
-              className={`text-xs sm:text-sm font-semibold tracking-[0.7px] text-midnight-violet truncate w-full text-center ${
-                emphasized ? 'font-bold' : ''
-              }`}
-            >
-              {label}
+            <div className={BOTTOM_NAV_ICON_SLOT}>
+              {isProfileTab ? (
+                <BottomNavProfileTabIcon
+                  iconOutline={item.iconOutline}
+                  iconSolid={item.iconSolid}
+                  emphasized={emphasized}
+                  isActive={isActive}
+                />
+              ) : isRankingsTab ? (
+                <BottomNavLeaderboardTabIcon emphasized={emphasized} />
+              ) : (
+                <Icon
+                  className={`h-7 w-7 shrink-0 text-midnight-violet sm:h-8 sm:w-8 ${
+                    emphasized ? 'opacity-100' : 'opacity-65'
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            <span className={BOTTOM_NAV_LABEL_SLOT}>
+              <span
+                className={`${BOTTOM_NAV_LABEL_TEXT} ${
+                  emphasized ? 'font-bold' : ''
+                }`}
+              >
+                {label}
+              </span>
             </span>
           </Link>
         )

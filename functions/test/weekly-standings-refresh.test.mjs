@@ -7,12 +7,12 @@ const { Timestamp } = admin.firestore
 const NOW = Date.UTC(2026, 10, 25, 18, 0, 0)
 
 describe('weeklyPicksVisible (Rankings pick columns in weeklyStandings)', () => {
-  it('visible while the round is open and after lock', () => {
-    assert.equal(weeklyPicksVisible({ status: 'active', lockAt: Timestamp.fromMillis(NOW + 1) }, NOW), true)
+  it('hidden before lock, visible at/after lock and when completed', () => {
+    assert.equal(weeklyPicksVisible({ status: 'active', lockAt: Timestamp.fromMillis(NOW + 1) }, NOW), false)
     assert.equal(weeklyPicksVisible({ status: 'active', lockAt: Timestamp.fromMillis(NOW) }, NOW), true)
     assert.equal(weeklyPicksVisible({ status: 'active', deadline: Timestamp.fromMillis(NOW - 1) }, NOW), true)
     assert.equal(weeklyPicksVisible({ status: 'completed' }, NOW), true)
-    assert.equal(weeklyPicksVisible({ status: 'active' }, NOW), true)
+    assert.equal(weeklyPicksVisible({ status: 'active' }, NOW), false)
   })
   it('forceOpenForTesting rounds omit picks while active', () => {
     assert.equal(
@@ -32,9 +32,10 @@ describe('weeklyStandingsNeedsRefresh', () => {
     assert.equal(weeklyStandingsNeedsRefresh({ ...base, dirtyAtMs: 200 }), true)
     assert.equal(weeklyStandingsNeedsRefresh({ ...base, dirtyAtMs: 50 }), false)
   })
-  it('rebuild when picks should be public but the snapshot omits them', () => {
+  it('rebuild when picksVisible flag disagrees with the snapshot', () => {
     assert.equal(weeklyStandingsNeedsRefresh({ ...base, picksVisibleNow: true }), true)
     assert.equal(weeklyStandingsNeedsRefresh({ ...base, picksVisibleNow: true, docPicksVisible: true }), false)
+    assert.equal(weeklyStandingsNeedsRefresh({ ...base, picksVisibleNow: false, docPicksVisible: true }), true)
   })
   it('rebuild when playerCount > 0 but standings rows are empty', () => {
     assert.equal(

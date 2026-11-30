@@ -23,7 +23,6 @@ const SignInModal = dynamic(
 )
 import { GameweekData, MatchCardData, Prediction } from '@/types/dashboard'
 import type { CompetitionDocument } from '@/types/competition'
-import { GafferDisplayPrefsProvider } from '@/lib/gaffer-display-prefs'
 import { useCrowdPickStats } from '@/hooks/useCrowdPickStats'
 import { useLanguage } from '@/lib/LanguageProvider'
 import { patchDashboardSessionGameweekPlayerCount } from '@/lib/dashboard-cache'
@@ -33,6 +32,7 @@ import { PicksBackNav } from './PicksBackNav'
 import { PicksFixtureRail } from './PicksFixtureRail'
 import { PicksFirstJoinConfirm } from './PicksFirstJoinConfirm'
 import { StickySaveBar } from './StickySaveBar'
+import { StickyPredictionDock } from './StickyPredictionDock'
 import { isGameweekPicksWindowOpen } from '@/lib/gameweek-selection'
 import { resolveCompetitionDisplayName } from '@/lib/competition-display'
 import { pickError, pickLight, pickSuccess } from '@/lib/haptics'
@@ -418,10 +418,15 @@ export function PicksClient({
       </div>
     ) : null
 
+  const showPickDock = Boolean(activeMatch && !firstJoinConfirmActive)
   const showStickyFooter = Boolean(statusFooter)
-  const mobileScrollPad = showStickyFooter
-    ? 'max-lg:pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+7.5rem)]'
-    : undefined
+  const picksMainPad = showPickDock
+    ? showStickyFooter
+      ? 'pb-picks-dock max-lg:pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+var(--picks-dock-height)+7.5rem)]'
+      : 'pb-picks-dock'
+    : showStickyFooter
+      ? 'max-lg:pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+7.5rem)]'
+      : undefined
 
   return (
     <AppShell
@@ -431,13 +436,26 @@ export function PicksClient({
         <PicksBackNav href={COMPETITIONS_HOME_PATH}>{tPicks('backToDashboard')}</PicksBackNav>
       }
       mainClassName={
-        mobileScrollPad
-          ? `flex-1 px-4 sm:px-5 py-2.5 pb-bottom-nav ${mobileScrollPad} flex flex-col items-center gap-4 overflow-x-hidden`
+        picksMainPad
+          ? `flex-1 px-4 sm:px-5 py-2.5 ${picksMainPad} flex flex-col items-center gap-4 overflow-x-hidden`
           : 'flex-1 px-4 sm:px-5 py-2.5 pb-bottom-nav flex flex-col items-center gap-4 overflow-x-hidden'
       }
       footer={
         <>
-          {showStickyFooter && <StickySaveBar>{statusFooter}</StickySaveBar>}
+          {showStickyFooter && (
+            <StickySaveBar bottomStackOffset={showPickDock ? 'var(--picks-dock-height)' : undefined}>
+              {statusFooter}
+            </StickySaveBar>
+          )}
+          {showPickDock && activeMatch ? (
+            <StickyPredictionDock
+              homeTeamName={activeMatch.homeTeam.name}
+              awayTeamName={activeMatch.awayTeam.name}
+              selected={getDisplayPrediction(activeMatch.fixtureId)}
+              onSelect={(prediction) => handlePredictionSelect(activeMatch.fixtureId, prediction)}
+              disabled={isDisabled || firstJoinConfirmActive}
+            />
+          ) : null}
           <SignInModal isOpen={isSignInOpen} onClose={() => setIsSignInOpen(false)} />
         </>
       }
@@ -480,29 +498,28 @@ export function PicksClient({
           <p className="text-ivory/80 text-sm text-center py-4">{t('fixturesLoading')}</p>
         )}
 
-        <GafferDisplayPrefsProvider>
-          {firstJoinConfirmActive ? (
-            <PicksFirstJoinConfirm
-              isSaving={isSaving}
-              saveSucceeded={firstJoinSaveSucceeded}
+        {firstJoinConfirmActive ? (
+          <PicksFirstJoinConfirm
+            isSaving={isSaving}
+            saveSucceeded={firstJoinSaveSucceeded}
+          />
+        ) : activeMatch ? (
+          <div
+            key={activeMatch.fixtureId}
+            className="w-full animate-[picksCardIn_220ms_ease-out]"
+          >
+            <MatchCard
+              match={activeMatch}
+              userPrediction={getDisplayPrediction(activeMatch.fixtureId)}
+              onPredictionSelect={handlePredictionSelect}
+              disabled={isDisabled}
+              predictionPlacement="docked"
+              crowdPickStats={crowdStatsByFixture.get(activeMatch.fixtureId)}
+              crowdPickPercents={crowdPercentsByFixture.get(activeMatch.fixtureId)}
+              crowdPickCount={playerCountByFixture.get(activeMatch.fixtureId) ?? 0}
             />
-          ) : activeMatch ? (
-            <div
-              key={activeMatch.fixtureId}
-              className="w-full animate-[picksCardIn_220ms_ease-out]"
-            >
-              <MatchCard
-                match={activeMatch}
-                userPrediction={getDisplayPrediction(activeMatch.fixtureId)}
-                onPredictionSelect={handlePredictionSelect}
-                disabled={isDisabled}
-                crowdPickStats={crowdStatsByFixture.get(activeMatch.fixtureId)}
-                crowdPickPercents={crowdPercentsByFixture.get(activeMatch.fixtureId)}
-                crowdPickCount={playerCountByFixture.get(activeMatch.fixtureId) ?? 0}
-              />
-            </div>
-          ) : null}
-        </GafferDisplayPrefsProvider>
+          </div>
+        ) : null}
 
         {displayPlayerCount > 0 && (
           <p className="text-center text-[11px] text-ivory/50">

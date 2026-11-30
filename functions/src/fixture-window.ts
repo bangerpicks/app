@@ -1,7 +1,8 @@
 /** Match statuses that indicate the match is finished */
 export const FINISHED_STATUSES = new Set(['FT', 'AET', 'PEN'])
 
-export const PRE_KICKOFF_WINDOW_MS = 15 * 60 * 1000
+/** Lineups are usually published 20–40 minutes before kickoff. */
+export const PRE_KICKOFF_WINDOW_MS = 45 * 60 * 1000
 export const POST_MATCH_WINDOW_MS = 3 * 60 * 60 * 1000
 
 export function isMatchFinished(status: string): boolean {
@@ -16,7 +17,7 @@ export interface FixturePollContext {
 
 /**
  * Whether updateLiveFixtures should request fresh data from API-Football for this fixture.
- * Poll from kickoff-15min through kickoff+3h, and keep polling past that window if status is
+ * Poll from kickoff-45min through kickoff+3h, and keep polling past that window if status is
  * still not terminal (fixes stale e.g. 2H months after kickoff).
  */
 export function fixtureNeedsLiveApiPoll(ctx: FixturePollContext): boolean {

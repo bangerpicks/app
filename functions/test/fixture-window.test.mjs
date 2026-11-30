@@ -10,11 +10,19 @@ const HOUR = 60 * 60 * 1000
 const kickoff = Math.floor(new Date('2026-03-15T15:00:00Z').getTime() / 1000)
 
 describe('fixtureNeedsLiveApiPoll', () => {
-  it('skips before kickoff window', () => {
-    const nowMs = kickoff * 1000 - 30 * 60 * 1000
+  it('skips before the 45 minute pre-kickoff window', () => {
+    const nowMs = kickoff * 1000 - 60 * 60 * 1000
     assert.equal(
       fixtureNeedsLiveApiPoll({ kickoffTimestampSec: kickoff, statusShort: 'NS', nowMs }),
       false
+    )
+  })
+
+  it('polls inside the 45 minute lineup window', () => {
+    const nowMs = kickoff * 1000 - 30 * 60 * 1000
+    assert.equal(
+      fixtureNeedsLiveApiPoll({ kickoffTimestampSec: kickoff, statusShort: 'NS', nowMs }),
+      true
     )
   })
 

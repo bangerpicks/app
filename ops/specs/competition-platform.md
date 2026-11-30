@@ -15,3 +15,10 @@ See Phase B–E in unified plan: `competitions`, `joinCodes`, `users/{uid}/compe
 ## Nav
 
 Three tabs: Home, Rankings, Shop.
+
+## Host competitions (beta)
+
+- **Premium:** `users/{uid}.entitlements.hostPremium` via callable `claimHostPremium` (free while `settings/app.hostPremium.betaClaimEnabled`).
+- **Routes:** `/host/`, `/host/new/`, `/host/{competitionId}/`, round editor under `/host/.../rounds/`.
+- **Writes:** callables `hostCreateCompetition`, `hostUpdateCompetition`, `hostArchiveCompetition`, `hostSaveGameweek`, `hostPublishGameweek`, `hostSearchFixtures`.
+- **Defaults:** `kind: community`, `visibility: unlisted`, optional public Discover + join code.

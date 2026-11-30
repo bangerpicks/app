@@ -9,7 +9,7 @@ import {
 } from './api-football-client'
 import type { APIFootballFixture } from './api-football-types'
 import { determineMatchWinner, getRegulationScore } from './match-result'
-import { slimApiFootballFixture, fixtureLiveFieldsSig } from './slim-fixture'
+import { buildLiveFixturePatch } from './slim-fixture'
 import {
   extractFixturePollContext,
   fixtureNeedsLiveApiPoll,
@@ -28,6 +28,7 @@ import {
   rankPodiumFromWeeklyPoints,
 } from './gameweek-podium'
 import { syncPreMatchOddsForActiveGameweeks } from './prematch-odds-sync'
+import { syncMatchDossierForActiveGameweeks } from './match-dossier-sync'
 import {
   assignGameweekToActiveSeason,
   refreshStandingsAfterGameweekActivity,
@@ -38,6 +39,19 @@ import { rebuildHomePlayCatalog } from './home-catalog'
 import { provisionDefaultLeaguesForUser } from './provision-default-leagues'
 import { leaveLeagueHandler } from './leave-league'
 import { finalizePendingLeavesForGameweek } from './leave-league-finalize'
+import { claimHostPremiumHandler } from './host-premium'
+import {
+  hostArchiveCompetitionHandler,
+  hostCreateCompetitionHandler,
+  hostListMyCompetitionsHandler,
+  hostUpdateCompetitionHandler,
+} from './host-competitions'
+import {
+  hostListGameweeksHandler,
+  hostPublishGameweekHandler,
+  hostSaveGameweekHandler,
+} from './host-gameweeks'
+import { hostSearchFixturesHandler } from './host-fixture-search'
 
 admin.initializeApp()
 
@@ -195,18 +209,20 @@ export const updateLiveFixtures = functions
               continue
             }
 
-            const slim = slimApiFootballFixture(updatedFixture)
             const currentFixture = fixtureData.fixture as APIFootballFixture | undefined
-            const nextSig = fixtureLiveFieldsSig(slim)
-            const prevSig = currentFixture ? fixtureLiveFieldsSig(currentFixture) : ''
-            if (nextSig === prevSig) {
+            const patch = buildLiveFixturePatch(currentFixture, fixtureData.matchCentre, updatedFixture)
+            if (!patch) {
               continue
             }
 
             const fixtureRef = db.collection('gameweeks').doc(gameweekId).collection('fixtures').doc(fixtureDoc.id)
 
             batch.update(fixtureRef, {
-              fixture: slim,
+              ...(patch.fixture ? { fixture: patch.fixture } : {}),
+              matchCentre: {
+                ...patch.matchCentre,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+              },
             })
 
             updateCount++
@@ -268,6 +284,41 @@ export const refreshPreMatchOdds = functions
         return null
       }
       console.error('[refreshPreMatchOdds] Error:', error)
+      return null
+    }
+  })
+
+/**
+ * Injuries, suspensions, last formation, and comparison while picks are still open.
+ * Stops at the slate deadline. Events and confirmed XIs stay on the live ids= poll.
+ */
+export const refreshMatchDossier = functions
+  .runWith(scheduledOpts)
+  .pubsub.schedule('every 15 minutes')
+  .onRun(async () => {
+    resetApiFootballRateLimitWarning()
+    const db = admin.firestore()
+    let apiKey: string
+
+    try {
+      apiKey = resolveApiFootballKey()
+    } catch (error: unknown) {
+      console.error('[refreshMatchDossier]', error instanceof Error ? error.message : error)
+      return null
+    }
+
+    try {
+      const stats = await syncMatchDossierForActiveGameweeks(db, apiKey)
+      console.log(
+        `[refreshMatchDossier] fixturesChecked=${stats.fixturesChecked} apiCalls=${stats.apiCalls} updated=${stats.updated}`
+      )
+      return null
+    } catch (error: unknown) {
+      if (error instanceof ApiFootballRateLimitError) {
+        logApiFootballRateLimitWarning('refreshMatchDossier')
+        return null
+      }
+      console.error('[refreshMatchDossier] Error:', error)
       return null
     }
   })
@@ -768,6 +819,38 @@ export const onUserDocumentCreate = functions.firestore
   })
 
 export const leaveLeague = functions.https.onCall(leaveLeagueHandler)
+
+export const claimHostPremium = functions.https.onCall(claimHostPremiumHandler)
+
+export const hostCreateCompetition = functions.https.onCall(hostCreateCompetitionHandler)
+export const hostUpdateCompetition = functions.https.onCall(hostUpdateCompetitionHandler)
+export const hostArchiveCompetition = functions.https.onCall(hostArchiveCompetitionHandler)
+export const hostListMyCompetitions = functions.https.onCall(hostListMyCompetitionsHandler)
+
+export const hostSaveGameweek = functions.https.onCall(hostSaveGameweekHandler)
+export const hostPublishGameweek = functions.https.onCall(hostPublishGameweekHandler)
+export const hostListGameweeks = functions.https.onCall(hostListGameweeksHandler)
+
+export const hostSearchFixtures = functions
+  .runWith(scheduledOpts)
+  .https.onCall(async (data, context) => {
+    let apiKey: string
+    try {
+      apiKey = resolveApiFootballKey()
+    } catch {
+      throw new functions.https.HttpsError('failed-precondition', 'API_FOOTBALL_KEY not configured on functions')
+    }
+    try {
+      return await hostSearchFixturesHandler(data, context, apiKey)
+    } catch (error: unknown) {
+      if (error instanceof functions.https.HttpsError) throw error
+      console.error('[hostSearchFixtures] Error:', error)
+      throw new functions.https.HttpsError(
+        'internal',
+        error instanceof Error ? error.message : 'Fixture search failed'
+      )
+    }
+  })
 
 export const saveGameweekPicks = functions
   .runWith({ minInstances: 1 })

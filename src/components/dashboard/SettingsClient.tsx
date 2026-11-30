@@ -7,17 +7,10 @@ import { AppShell } from './AppShell'
 import { useAuth } from '@/lib/AuthProvider'
 import { useLanguage } from '@/lib/LanguageProvider'
 import { getUserLanguage } from '@/lib/users'
-import {
-  DEFAULT_GAFFER_DISPLAY_PREFS,
-  type GafferDisplayPrefs,
-  gafferDisplayPrefsEqual,
-  loadGafferDisplayPrefs,
-  saveGafferDisplayPrefs,
-} from '@/lib/gaffer-display-prefs'
-import { GafferOnLoadToggle } from './GafferOnLoadToggle'
 import { resendVerificationEmail } from '@/lib/auth-email'
 import { Settings, Check, ArrowLeft } from 'lucide-react'
 import type { Locale } from '@/i18n/config'
+import { HostPremiumCard } from '@/components/host/HostPremiumCard'
 
 export function SettingsClient() {
   const { user } = useAuth()
@@ -34,13 +27,6 @@ export function SettingsClient() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [username, setUsername] = useState<string | undefined>(undefined)
-  const [savedGafferPrefs, setSavedGafferPrefs] = useState<GafferDisplayPrefs>(
-    DEFAULT_GAFFER_DISPLAY_PREFS
-  )
-  const [selectedGafferPrefs, setSelectedGafferPrefs] = useState<GafferDisplayPrefs>(
-    DEFAULT_GAFFER_DISPLAY_PREFS
-  )
-  const [gafferPrefsLoading, setGafferPrefsLoading] = useState(true)
 
   // Initialize selected language from user's preference
   useEffect(() => {
@@ -54,23 +40,6 @@ export function SettingsClient() {
         })
     }
   }, [user, languageLoading, locale])
-
-  useEffect(() => {
-    if (!user) {
-      setGafferPrefsLoading(false)
-      return
-    }
-    setGafferPrefsLoading(true)
-    loadGafferDisplayPrefs(user)
-      .then((prefs) => {
-        setSavedGafferPrefs(prefs)
-        setSelectedGafferPrefs(prefs)
-      })
-      .catch((error) => {
-        console.error('Error fetching Gaffer display prefs:', error)
-      })
-      .finally(() => setGafferPrefsLoading(false))
-  }, [user])
 
   // Fetch username for header
   useEffect(() => {
@@ -88,12 +57,7 @@ export function SettingsClient() {
     setSaveSuccess(false)
   }
 
-  const languageChanged = selectedLanguage !== locale
-  const gafferPrefsChanged = !gafferDisplayPrefsEqual(
-    savedGafferPrefs,
-    selectedGafferPrefs
-  )
-  const hasChanges = languageChanged || gafferPrefsChanged
+  const hasChanges = selectedLanguage !== locale
 
   const handleSave = async () => {
     if (!user || !hasChanges) {
@@ -105,13 +69,7 @@ export function SettingsClient() {
     setSaveSuccess(false)
 
     try {
-      if (languageChanged) {
-        await setLocale(selectedLanguage)
-      }
-      if (gafferPrefsChanged) {
-        await saveGafferDisplayPrefs(user, selectedGafferPrefs)
-        setSavedGafferPrefs(selectedGafferPrefs)
-      }
+      await setLocale(selectedLanguage)
       setSaveSuccess(true)
       setTimeout(() => {
         setSaveSuccess(false)
@@ -150,6 +108,10 @@ export function SettingsClient() {
               {t('title')}
             </h1>
           </div>
+        </div>
+
+        <div className="w-full max-w-2xl mx-auto mb-6">
+          <HostPremiumCard />
         </div>
 
         {/* Language Selection */}
@@ -225,47 +187,6 @@ export function SettingsClient() {
               )}
             </div>
           ) : null}
-
-          <div className="bg-ivory/5 border border-ivory/10 rounded-lg px-4 py-4 mt-4">
-            <h2 className="text-ivory font-semibold text-lg mb-2">
-              {t('gafferDisplayTitle')}
-            </h2>
-            <p className="text-ivory/60 text-sm mb-4">
-              {t('gafferDisplayDescription')}
-            </p>
-            {gafferPrefsLoading ? (
-              <p className="text-ivory/50 text-sm">{tCommon('loading')}</p>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <GafferOnLoadToggle
-                  label={t('gafferKnowledgeOnLoad')}
-                  value={selectedGafferPrefs.knowledgeOpenOnLoad}
-                  openLabel={t('openOnLoad')}
-                  closedLabel={t('closedOnLoad')}
-                  disabled={isSaving}
-                  onChange={(openOnLoad) =>
-                    setSelectedGafferPrefs((prev) => ({
-                      ...prev,
-                      knowledgeOpenOnLoad: openOnLoad,
-                    }))
-                  }
-                />
-                <GafferOnLoadToggle
-                  label={t('gafferPickOnLoad')}
-                  value={selectedGafferPrefs.pickOpenOnLoad}
-                  openLabel={t('openOnLoad')}
-                  closedLabel={t('closedOnLoad')}
-                  disabled={isSaving}
-                  onChange={(openOnLoad) =>
-                    setSelectedGafferPrefs((prev) => ({
-                      ...prev,
-                      pickOpenOnLoad: openOnLoad,
-                    }))
-                  }
-                />
-              </div>
-            )}
-          </div>
 
           {/* Save Button */}
           <div className="mt-4">

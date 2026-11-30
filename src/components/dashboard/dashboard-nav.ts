@@ -1,13 +1,17 @@
 import type { SVGProps } from 'react'
 import {
+  MagnifyingGlassCircleIcon as DiscoverOutlineIcon,
   RectangleStackIcon as CompetitionsOutlineIcon,
   TableCellsIcon as LeaderboardsOutlineIcon,
   ShoppingBagIcon as ShopOutlineIcon,
+  UserCircleIcon as ProfileOutlineIcon,
 } from '@heroicons/react/24/outline'
 import {
+  MagnifyingGlassCircleIcon as DiscoverSolidIcon,
   RectangleStackIcon as CompetitionsSolidIcon,
   TableCellsIcon as LeaderboardsSolidIcon,
   ShoppingBagIcon as ShopSolidIcon,
+  UserCircleIcon as ProfileSolidIcon,
 } from '@heroicons/react/24/solid'
 import { MY_GAMES_HOME_PATH } from '@/lib/app-routes'
 
@@ -40,6 +44,23 @@ export const dashboardNavItems: DashboardNavItem[] = [
     iconSolid: ShopSolidIcon,
     labelKey: 'navigation.shop',
     href: '/shop/',
+  },
+]
+
+/** Mobile bottom tab bar — core tabs plus profile and join league (discover). */
+export const mobileBottomNavItems: DashboardNavItem[] = [
+  ...dashboardNavItems,
+  {
+    iconOutline: DiscoverOutlineIcon,
+    iconSolid: DiscoverSolidIcon,
+    labelKey: 'navigation.joinLeague',
+    href: '/discover/',
+  },
+  {
+    iconOutline: ProfileOutlineIcon,
+    iconSolid: ProfileSolidIcon,
+    labelKey: 'navigation.profile',
+    href: '/profile/',
   },
 ]
 

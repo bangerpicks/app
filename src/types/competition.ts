@@ -3,6 +3,7 @@ import type { Timestamp } from 'firebase/firestore'
 export type CompetitionKind = 'flagship' | 'league' | 'cup' | 'community'
 export type CompetitionVisibility = 'public' | 'unlisted' | 'private'
 export type CompetitionStatus = 'active' | 'paused' | 'archived'
+export type CompetitionSlateMode = 'manual' | 'league_assisted'
 
 export interface CompetitionDocument {
   competitionId: string
@@ -27,6 +28,11 @@ export interface CompetitionDocument {
   tagline_esMX?: string
   /** When set, card header uses this league badge (e.g. Liga MX = 262). */
   primaryLeagueId?: number
+  slateMode?: CompetitionSlateMode
+  followedLeagueId?: number
+  followedLeagueSeason?: number
+  hostTimezone?: string
+  createdByHost?: boolean
   /** Denormalized round card (written by catalog rebuild). */
   playCard?: {
     gameweekId: string

@@ -171,35 +171,36 @@ export function RankingsTable({
                     entry,
                     fixture.fixtureId
                   )
-                  
-                  // Determine background color based on correctness
+
                   const getBackgroundColor = () => {
                     if (!prediction) {
-                      return 'bg-ivory/10' // No prediction
+                      return 'bg-ivory/10'
                     }
                     if (correct === true) {
-                      return 'bg-lime-yellow' // Correct prediction
+                      return 'bg-lime-yellow'
                     }
                     if (correct === false) {
-                      return 'bg-red-500/70' // Incorrect prediction
+                      return 'bg-red-500/70'
                     }
-                    return 'bg-ivory/20' // Pending/unknown (not yet scored)
+                    return 'bg-ivory/20'
                   }
-                  
+
                   const getTextColor = () => {
                     if (correct === true) {
-                      return 'text-midnight-violet' // Correct - dark text on lime-yellow
+                      return 'text-midnight-violet'
                     }
                     if (correct === false) {
-                      return 'text-white' // Incorrect - white text on red
+                      return 'text-white'
                     }
-                    return 'text-ivory' // Pending - ivory text
+                    return 'text-ivory'
                   }
-                  
+
                   return (
                     <td key={fixture.fixtureId} className="px-2 py-3 text-center">
                       {prediction ? (
-                        <div className={`w-8 h-8 mx-auto ${getBackgroundColor()} rounded flex items-center justify-center`}>
+                        <div
+                          className={`w-8 h-8 mx-auto ${getBackgroundColor()} rounded flex items-center justify-center`}
+                        >
                           <span className={`${getTextColor()} font-bold text-sm`}>
                             {prediction}
                           </span>
