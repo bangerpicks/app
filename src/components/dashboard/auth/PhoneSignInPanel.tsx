@@ -9,6 +9,10 @@ import {
 } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { completeSignInAfterAuth } from '@/lib/auth-post-sign-in'
+import {
+  createInvisibleRecaptchaSession,
+  type InvisibleRecaptchaSession,
+} from '@/lib/phone-recaptcha'
 import { isRegistrationClosedError } from '@/lib/users'
 import { COUNTRY_CODES } from './phone-country-codes'
 
@@ -32,68 +36,83 @@ export function PhoneSignInPanel({
   const [step, setStep] = useState<'phone' | 'code'>('phone')
   const [loading, setLoading] = useState(false)
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null)
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null)
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null)
+  const recaptchaSessionRef = useRef<InvisibleRecaptchaSession | null>(null)
+  const mountedRef = useRef(true)
+
+  const disposeRecaptcha = () => {
+    if (recaptchaSessionRef.current) {
+      recaptchaSessionRef.current.dispose()
+      recaptchaSessionRef.current = null
+    }
+  }
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
-      if (recaptchaVerifierRef.current) {
-        try {
-          recaptchaVerifierRef.current.clear()
-        } catch {
-          // ignore
-        }
-        recaptchaVerifierRef.current = null
+      mountedRef.current = false
+      if (recaptchaSessionRef.current) {
+        recaptchaSessionRef.current.dispose()
+        recaptchaSessionRef.current = null
       }
     }
   }, [])
 
-  const clearRecaptcha = () => {
-    if (recaptchaVerifierRef.current) {
-      try {
-        recaptchaVerifierRef.current.clear()
-      } catch {
-        // ignore
-      }
-      recaptchaVerifierRef.current = null
-    }
-  }
-
   const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (loading) return
     onError('')
     setLoading(true)
+    disposeRecaptcha()
+
+    let session: InvisibleRecaptchaSession | null = null
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
 
     try {
-      if (!recaptchaContainerRef.current) {
+      if (typeof document === 'undefined' || !document.body) {
         throw new Error(t('recaptchaContainerMissing'))
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      clearRecaptcha()
-
-      const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        size: 'invisible',
-        callback: () => {},
-        'expired-callback': () => {
+      session = createInvisibleRecaptchaSession({
+        createVerifier: (container, parameters) =>
+          new RecaptchaVerifier(auth, container, parameters),
+        onExpired: () => {
+          if (!mountedRef.current) return
           onError(t('recaptchaExpired'))
           setLoading(false)
-          clearRecaptcha()
+          disposeRecaptcha()
         },
       })
+      recaptchaSessionRef.current = session
 
-      recaptchaVerifierRef.current = verifier
+      await session.render()
+      if (!mountedRef.current || session.isDisposed()) {
+        return
+      }
+
       const formattedPhone = `${countryCode}${phoneNumber.replace(/^\+/, '')}`
+      const confirmationPromise = signInWithPhoneNumber(auth, formattedPhone, session.verifier)
+      confirmationPromise.catch(() => {})
 
-      const confirmationPromise = signInWithPhoneNumber(auth, formattedPhone, verifier)
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(t('verificationCodeTimeout'))), 30000)
-      )
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error(t('verificationCodeTimeout'))), 30000)
+      })
 
-      const confirmation = (await Promise.race([confirmationPromise, timeoutPromise])) as ConfirmationResult
+      const confirmation = (await Promise.race([
+        confirmationPromise,
+        timeoutPromise,
+      ])) as ConfirmationResult
+
+      if (!mountedRef.current || session.isDisposed()) {
+        return
+      }
+
+      disposeRecaptcha()
       setConfirmationResult(confirmation)
       setStep('code')
     } catch (err: unknown) {
+      if (!mountedRef.current || session?.isDisposed()) {
+        return
+      }
       const code = (err as { code?: string }).code
       let errorMessage = t('failedToSendCode')
       if (code === 'auth/invalid-app-credential') {
@@ -108,9 +127,14 @@ export function PhoneSignInPanel({
         errorMessage = err.message
       }
       onError(errorMessage)
-      clearRecaptcha()
+      disposeRecaptcha()
     } finally {
-      setLoading(false)
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
+      }
+      if (mountedRef.current) {
+        setLoading(false)
+      }
     }
   }
 
@@ -179,6 +203,8 @@ export function PhoneSignInPanel({
         <button
           type="button"
           onClick={() => {
+            disposeRecaptcha()
+            setConfirmationResult(null)
             setStep('phone')
             setVerificationCode('')
             onError('')
@@ -223,11 +249,6 @@ export function PhoneSignInPanel({
           />
         </div>
       </div>
-      <div
-        ref={recaptchaContainerRef}
-        id="recaptcha-container"
-        style={{ position: 'fixed', top: '-9999px', left: '-9999px', visibility: 'hidden' }}
-      />
       <button
         type="submit"
         disabled={loading}
